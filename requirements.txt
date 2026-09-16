@@ -4,3 +4,4 @@ rembg==2.0.61
 onnxruntime==1.19.2
 pillow==11.0.0
 requests==2.32.3
+python-multipart==0.0.12

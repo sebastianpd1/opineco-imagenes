@@ -4,7 +4,8 @@ import os
 import uuid
 
 import requests
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from PIL import Image, ImageFilter, ImageOps
 from rembg import remove, new_session
@@ -24,6 +25,13 @@ GEMINI_PROMPT = (
 )
 
 app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 _rembg_session = new_session("u2net")
 
 
@@ -38,13 +46,13 @@ def descargar_imagen(url: str) -> bytes:
     return r.content
 
 
-def subir_a_storage(contenido: bytes, metodo: str) -> str:
-    nombre = f"{metodo}/{uuid.uuid4()}.jpg"
+def subir_a_storage(contenido: bytes, carpeta: str, ext: str = ".jpg", content_type: str = "image/jpeg") -> str:
+    nombre = f"{carpeta}/{uuid.uuid4()}{ext}"
     r = requests.post(
         f"{SUPABASE_URL}/storage/v1/object/imagenes-publicador/{nombre}",
         headers={
             "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
-            "Content-Type": "image/jpeg",
+            "Content-Type": content_type,
         },
         data=contenido,
         timeout=20,
@@ -139,6 +147,14 @@ def mejorar_con_gemini(contenido: bytes) -> bytes:
         if inline and inline.get("data"):
             return base64.b64decode(inline["data"])
     raise RuntimeError("Gemini no devolvió ninguna imagen en la respuesta")
+
+
+@app.post("/subir")
+async def endpoint_subir(archivo: UploadFile = File(...)):
+    contenido = await archivo.read()
+    ext = os.path.splitext(archivo.filename or "")[1].lower() or ".jpg"
+    url = subir_a_storage(contenido, "originales", ext, archivo.content_type or "image/jpeg")
+    return {"url": url}
 
 
 @app.post("/mejorar/python")
