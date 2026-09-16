@@ -51,6 +51,7 @@ def subir_a_storage(contenido: bytes, carpeta: str, ext: str = ".jpg", content_t
     r = requests.post(
         f"{SUPABASE_URL}/storage/v1/object/imagenes-publicador/{nombre}",
         headers={
+            "apikey": SUPABASE_SERVICE_KEY,
             "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
             "Content-Type": content_type,
         },
