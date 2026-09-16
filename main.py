@@ -151,10 +151,15 @@ def mejorar_con_gemini(contenido: bytes) -> bytes:
 
 @app.post("/subir")
 async def endpoint_subir(archivo: UploadFile = File(...)):
-    contenido = await archivo.read()
-    ext = os.path.splitext(archivo.filename or "")[1].lower() or ".jpg"
-    url = subir_a_storage(contenido, "originales", ext, archivo.content_type or "image/jpeg")
-    return {"url": url}
+    try:
+        contenido = await archivo.read()
+        ext = os.path.splitext(archivo.filename or "")[1].lower() or ".jpg"
+        url = subir_a_storage(contenido, "originales", ext, archivo.content_type or "image/jpeg")
+        return {"url": url}
+    except requests.exceptions.HTTPError as e:
+        raise HTTPException(status_code=500, detail=f"Supabase Storage respondió: {e.response.status_code} {e.response.text}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}")
 
 
 @app.post("/mejorar/python")
