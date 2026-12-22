@@ -8,7 +8,6 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from PIL import Image, ImageFilter, ImageOps
-from rembg import remove, new_session
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_KEY"]
@@ -32,7 +31,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-_rembg_session = new_session("u2net")
+# El modelo que quita fondos ocupa cerca de 1 GB de memoria. Se carga recien
+# cuando alguien pide /mejorar/python (no al arrancar): asi el servicio parte
+# rapido al despertar y subir fotos o usar Gemini no ocupa esa memoria.
+_rembg_session = None
+
+
+def quitar_fondo(img):
+    global _rembg_session
+    from rembg import remove, new_session
+
+    if _rembg_session is None:
+        _rembg_session = new_session("u2net")
+    return remove(img, session=_rembg_session)
 
 
 class MejorarRequest(BaseModel):
@@ -106,7 +117,7 @@ def mejorar_con_python(contenido: bytes) -> bytes:
     img = Image.open(io.BytesIO(contenido))
     img = ImageOps.exif_transpose(img)
 
-    sin_fondo = remove(img, session=_rembg_session)
+    sin_fondo = quitar_fondo(img)
     bbox = sin_fondo.getbbox()
     if bbox is not None:
         sin_fondo = sin_fondo.crop(bbox)
